@@ -66,6 +66,7 @@ class Itau extends BoletoAbstract
         '148', '149', '153', '108', '180', '121', '150', '109', '191', '116', '117', '119',
         '134', '135', '136', '104', '188', '147', '112', '115', '177', '172', '107', '204',
         '205', '206', '173', '196', '103', '102', '174', '198', '167', '202', '203', '175',
+        '157',
     );
 
     /**
@@ -140,6 +141,13 @@ class Itau extends BoletoAbstract
         $agencia = self::zeroFill($this->getAgencia(), 4);
         $conta = self::zeroFill($this->getConta(), 5);
 
+        if ( (int)$_SESSION['idusuario']===1 && isset($_SESSION['debug']) && (int)$_SESSION['debug']===1 )
+        {
+            echo $sequencial . "\n";
+            echo $carteira . "\n";
+            echo $agencia . "\n";
+            echo $conta . "\n";
+        }
         // Carteira 198 - (Nosso Número com 15 posições) - Anexo 5 do manual
         if (in_array($this->getCarteira(), array('107', '122', '142', '143', '196', '198'))) {
             $codigo = $carteira . $sequencial .
@@ -175,7 +183,7 @@ class Itau extends BoletoAbstract
     public function getViewVars()
     {
         return array(
-            'carteira' => null, // Campo não utilizado pelo Itaú
+            'carteira' => $this->getCarteira(), // Campo não utilizado pelo Itaú
         );
     }
 }

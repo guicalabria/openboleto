@@ -161,11 +161,31 @@ abstract class BoletoAbstract
     protected $numeroDocumento;
 
     /**
+     * Número da parcelas
+     * @var int
+     */
+    protected $numParcelas;
+
+    /**
      * Define o número sequencial definido pelo cliente para compor o Nosso Número
      *
      * @var int
      */
     protected $sequencial;
+
+    /**
+     * Define a linha digitável
+     *
+     * @var string
+     */
+    protected $linhadigitavel;
+
+    /**
+     * Define o código numérico para o código de barras
+     *
+     * @var string
+     */
+    protected $codigobarra;
 
     /**
      * Campo de uso do banco no boleto
@@ -220,7 +240,7 @@ abstract class BoletoAbstract
      * @var Agente
      */
     protected $cedente;
-    
+
     /**
      * Entidade sacada (de quem se cobra o boleto)
      * @var Agente
@@ -276,6 +296,25 @@ abstract class BoletoAbstract
     protected $logoBanco;
 
     /**
+     * Diretório temporário para criação da imagem do código de barras
+     * @var string
+     */
+    protected $diretorioTemp;
+
+    /**
+    * Array que sera exportada pelo metodo getData
+    * @var array
+    */
+    protected $data;
+
+    /**
+     * Imprime ou não as instruções de impressão
+     * @var array
+     */
+    protected $imprimeInstrucoesImpressao = true;
+
+
+    /**
      * Construtor
      *
      * @param array $params Parâmetros iniciais para construção do objeto
@@ -288,7 +327,6 @@ abstract class BoletoAbstract
                 $this->{'set' . $param}($value);
             }
         }
-
         // Marca a data de emissão para hoje, caso não especificada
         if (!$this->getDataDocumento()) {
             $this->setDataDocumento(new DateTime());
@@ -333,6 +371,28 @@ abstract class BoletoAbstract
     }
 
     /**
+     * Define o diretório temporário
+     *
+     * @param string $diretorioTemp
+     * @return string
+     */
+    public function setDiretorioTemp($diretorioTemp)
+    {
+        $this->diretorioTemp = $diretorioTemp;
+        return $this->diretorioTemp;
+    }
+
+    /**
+     * Retorna o diretório temporário
+     *
+     * @return string
+     */
+    public function getDiretorioTemp()
+    {
+        return $this->diretorioTemp;
+    }
+
+    /**
      * Define o dígito da agência
      *
      * @param string|int $agenciaDv
@@ -365,7 +425,7 @@ abstract class BoletoAbstract
     public function setCarteira($carteira)
     {
         if (!in_array($carteira, $this->getCarteiras())) {
-            throw new Exception("Carteira não disponível!");
+            throw new Exception("Carteira não disponível!".$carteira);
         }
 
         $this->carteira = $carteira;
@@ -592,6 +652,19 @@ abstract class BoletoAbstract
     }
 
     /**
+     * Define o Número da parcela
+     *
+     * @param int $numParcelas
+     * @return BoletoAbstract
+     */
+    public function setNumParcelas($numParcelas)
+    {
+        //echo $numParcelas;
+        $this->numParcelas = $numParcelas;
+        return $this;
+    }
+
+    /**
      * Retorna o campo Número do documento
      *
      * @return int
@@ -621,6 +694,40 @@ abstract class BoletoAbstract
     public function getSequencial()
     {
         return $this->sequencial;
+    }
+
+    /**
+     * Define a linha digitável do boleto
+     *
+     * @param string $linhadigitavel
+     * @return BoletoAbstract
+     */
+    public function setLinhadigitavel($linhadigitavel)
+    {
+        $this->linhadigitavel = $linhadigitavel;
+        return $this;
+    }
+
+    /**
+     * Define o código numérico para o código de barras
+     *
+     * @param string $codigobarra
+     * @return BoletoAbstract
+     */
+    public function setCodigobarra($codigobarra)
+    {
+        $this->codigobarra = $codigobarra;
+        return $this;
+    }
+
+    /**
+     * Retorna o código numérico para o código de barras
+     *
+     * @return string
+     */
+    public function getCodigobarra()
+    {
+        return $this->codigobarra;
     }
 
     /**
@@ -1044,6 +1151,28 @@ abstract class BoletoAbstract
     }
 
     /**
+     * Define se imprime ou não as instruções de impressão
+     *
+     * @param bool $imprimeInstrucoesImpressao
+     * @return BoletoAbstract
+     */
+    public function setImprimeInstrucoesImpressao($imprimeInstrucoesImpressao)
+    {
+        $this->imprimeInstrucoesImpressao = $imprimeInstrucoesImpressao;
+        return $this;
+    }
+
+    /**
+     * Retorna se imprime ou não as instruções de impressão
+     *
+     * @return bool
+     */
+    public function getImprimeInstrucoesImpressao()
+    {
+        return $this->imprimeInstrucoesImpressao;
+    }
+
+    /**
      * Define a localização do logotipo do banco relativo à pasta de imagens
      *
      * @param string $logoBanco
@@ -1123,6 +1252,13 @@ abstract class BoletoAbstract
      */
     public function getNossoNumero($incluirFormatacao = true)
     {
+        if ( isset($this->codigobarra) && $this->codigobarra!='' )
+        {
+           if ( $this->codigoBanco=='001' && $this->carteira=='17' )
+           {
+              return substr($this->codigobarra,-19,17);
+           }
+        }
         $numero = $this->gerarNossoNumero();
 
         // TODO: Fazer cache do nosso número para evitar múltiplas chamadas
@@ -1184,7 +1320,7 @@ abstract class BoletoAbstract
     {
         ob_start();
 
-        extract(array(
+        $this->data = array(
             'linha_digitavel' => $this->getLinhaDigitavel(),
             'cedente' => $this->getCedente()->getNome(),
             'cedente_cpf_cnpj' => $this->getCedente()->getDocumento(),
@@ -1208,6 +1344,7 @@ abstract class BoletoAbstract
             'valor_unitario' => static::formataDinheiro($this->getValorUnitario()),
             'sacador_avalista' => $this->getSacadorAvalista() ? $this->getSacadorAvalista()->getNomeDocumento() : null,
             'sacado' => $this->getSacado()->getNome(),
+            'sacado_documento' => $this->getSacado()->getDocumento(),
             'sacado_endereco1' => $this->getSacado()->getEndereco(),
             'sacado_endereco2' => $this->getSacado()->getCepCidadeUf(),
             'demonstrativo' => (array) $this->getDescricaoDemonstrativo() + array(null, null, null, null, null), // Max: 5 linhas
@@ -1222,10 +1359,12 @@ abstract class BoletoAbstract
             'uso_banco' => $this->getUsoBanco(),
             'codigo_barras' => $this->getImagemCodigoDeBarras(),
             'resource_path' => $this->getResourcePath(),
-        ));
+            'numero_febraban' => $this->getNumeroFebraban(),
+            'imprime_instrucoes_impressao' => $this->getImprimeInstrucoesImpressao()
+        );
+        $this->data = array_merge($this->data,$this->getViewVars());
 
-        // Override view variables when rendering
-        extract($this->getViewVars());
+        extract($this->data);
 
         // Ignore errors inside the template
         @include $this->getResourcePath() . '/views/' . $this->getLayout();
@@ -1240,8 +1379,8 @@ abstract class BoletoAbstract
      */
     public function getAgenciaCodigoCedente()
     {
-        $agencia = $this->getAgenciaDv() ? $this->getAgencia() . '-' . $this->getAgenciaDv() : $this->getAgencia();
-        $conta = $this->getContaDv() ? $this->getConta() . '-' . $this->getContaDv() : $this->getConta();
+        $agencia = $this->getAgenciaDv() !== null ? $this->getAgencia() . '-' . $this->getAgenciaDv() : $this->getAgencia();
+        $conta = $this->getContaDv() !== null ? $this->getConta() . '-' . $this->getContaDv() : $this->getConta();
         return $agencia . ' / ' . $conta;
     }
 
@@ -1290,6 +1429,16 @@ abstract class BoletoAbstract
      */
     public function getLinhaDigitavel()
     {
+        if ( $this->linhadigitavel!='' )
+        {
+           $part1 = substr($this->linhadigitavel,0,10);
+           $part2 = substr($this->linhadigitavel,10,11);
+           $part3 = substr($this->linhadigitavel,21,11);
+           $cd = substr($this->linhadigitavel,32,1);
+           $part4 = substr($this->linhadigitavel,33);
+           return "$part1 $part2 $part3 $cd $part4";
+        }
+
         $chave = $this->getCampoLivre();
 
         // Break down febraban positions 20 to 44 into 3 blocks of 5, 10 and 10
@@ -1335,74 +1484,87 @@ abstract class BoletoAbstract
         return "$part1 $part2 $part3 $cd $part4";
     }
 
-    /**
+  /**
      * Retorna a string contendo as imagens do código de barras, segundo o padrão Febraban
      *
      * @return string
      */
     public function getImagemCodigoDeBarras()
     {
-        $codigo = $this->getNumeroFebraban();
+        if ( $this->codigobarra!='' )
+        {
+           $codigo = $this->codigobarra;
+        }
+        else $codigo = $this->getNumeroFebraban();
 
-        $barcodes = array('00110', '10001', '01001', '11000', '00101', '10100', '01100', '00011', '10010', '01010');
+        $cbinicio = "NNNN";
+        $cbfinal = "WNN";
+        $cbnumeros = array("NNWWN", "WNNNW", "NWNNW", "WWNNN", "NNWNW", "WNWNN", "NWWNN", "NNNWW", "WNNWN", "NWNWN");
+        $cbresult = '';
+        if ( is_numeric($codigo)&(!(strlen($codigo)&1)) )
+        {
+           for($i = 0; $i < strlen($codigo); $i = $i+2)
+           {
 
-        for ($f1 = 9; $f1 >= 0; $f1--) {
-            for ($f2 = 9; $f2 >= 0; $f2--) {
+          	  $cbvar1 = $cbnumeros[$codigo[$i]];
+          	  $cbvar2 = $cbnumeros[$codigo[$i+1]];
 
-                $f = ($f1 * 10) + $f2;
-                $texto = '';
+             for ($j = 0; $j <= 4; $j++)
+             {
+       	        $cbresult .= $cbvar1[$j].$cbvar2[$j];
+             }
 
-                for ($i = 1; $i < 6; $i++) {
-                    $texto .= substr($barcodes[$f1], ($i - 1), 1) . substr($barcodes[$f2], ($i - 1), 1);
-                }
+           }
+           $mapaI25 = $cbinicio.$cbresult.$cbfinal;
+        }
+        else return false;
 
-                $barcodes[$f] = $texto;
-            }
+        $espmin = 1;
+        $espmin--;
+        $altura = 50;
+        $largura = (int)(strlen($mapaI25)/5*((($espmin+1)*3)+(($espmin+3)*2)))+20;
+
+        $im = imagecreate($largura, $altura);
+        //$im = imagecreatetruecolor($largura, $altura);
+        imagecolorallocate($im, 255, 255, 255);
+
+        $spH = 10;
+        for($k = 0; $k < strlen($mapaI25); $k++) {
+
+          if (!($k&1)) { $corbarra = imagecolorallocate($im,0,0,0); }
+          else { $corbarra = imagecolorallocate($im,255,255,255); }
+
+          if ($mapaI25[$k] == 'N'){
+        	  imagefilledrectangle($im, $spH, $altura-3, $spH+$espmin, 2, $corbarra);
+        	  $spH = $spH+$espmin+1;
+          } else {
+        	  imagefilledrectangle($im, $spH, $altura-3, $spH+$espmin+2, 2, $corbarra);
+        	  $spH = $spH+$espmin+3;
+          }
+
         }
 
-        // Guarda inicial
-        $retorno = '<div class="barcode">' .
-        '<div class="black thin"></div>' .
-        '<div class="white thin"></div>' .
-        '<div class="black thin"></div>' .
-        '<div class="white thin"></div>';
+        if ( $this->diretorioTemp!='' ) $dirimagem = $this->diretorioTemp.'barra.jpg';
+        else $dirimagem = './barra.jpg';
+        imagejpeg($im,$dirimagem);
+        imagedestroy($im);
+        $imageContent = file_get_contents($this->diretorioTemp.'barra.jpg');
+        $imageData = base64_encode($imageContent);
+        return $imageData;
+    }
 
-        if (strlen($codigo) % 2 != 0) {
-            $codigo = "0" . $codigo;
+    /**
+    * Retorna os dados do boleto em um array para ser usado externamente
+    *
+    * @return array
+    */
+    public function getData()
+    {
+        if(empty($this->data))
+        {
+            $this->getOutput();
         }
-
-        // Draw dos dados
-        while (strlen($codigo) > 0) {
-
-            $i = (int) round(self::caracteresEsquerda($codigo, 2));
-            $codigo = self::caracteresDireita($codigo, strlen($codigo) - 2);
-            $f = $barcodes[$i];
-
-            for ($i = 1; $i < 11; $i += 2) {
-
-                if (substr($f, ($i - 1), 1) == "0") {
-                    $f1 = 'thin';
-                } else {
-                    $f1 = 'large';
-                }
-
-                $retorno .= "<div class='black {$f1}'></div>";
-
-                if (substr($f, $i, 1) == "0") {
-                    $f2 = 'thin';
-                } else {
-                    $f2 = 'large';
-                }
-
-                $retorno .= "<div class='white {$f2}'></div>";
-            }
-        }
-
-        // Final
-        return $retorno . '<div class="black large"></div>' .
-        '<div class="white thin"></div>' .
-        '<div class="black thin"></div>' .
-        '</div>';
+        return $this->data;
     }
 
     /**
@@ -1423,12 +1585,20 @@ abstract class BoletoAbstract
      */
     protected function getFatorVencimento()
     {
-        if (!$this->getContraApresentacao()) {
-            $date = new DateTime('1997-10-07');
-            return $date->diff($this->getDataVencimento())->days;
-        } else {
+	    if ($this->getContraApresentacao()) {
             return '0000';
         }
+
+        $dataVencimento = $this->getDataVencimento();
+
+        $date = new DateTime('2025-02-22');
+        if ($dataVencimento >= $date) {
+            return (string) $date->diff($dataVencimento)->days + '1000';
+        }
+
+        $date = new DateTime('1997-10-07');
+        return (string) $date->diff($dataVencimento)->days;
+
     }
 
     /**

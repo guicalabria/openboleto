@@ -24,7 +24,7 @@
  * OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
  * SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
- 
+
 spl_autoload_register(function($className) {
     $filename = str_replace(array('\\', '_'), DIRECTORY_SEPARATOR, $className) . '.php';
     $path = __DIR__ . "/src/" . $filename;
